@@ -1,0 +1,90 @@
+// Plays the game in headless Chrome and checks the rules through the page's test hook.
+// Usage: node tests/e2e.mjs [path-to-chrome]      (needs: npm install)
+import { chromium } from 'playwright-core';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const chrome = process.argv[2] || process.env.CHROME_PATH || '/usr/bin/google-chrome';
+const NODE_R = 0.6;
+const STATE = `(()=>{const g=__bitree.G(),n=g.cur,tn=g.tubeNext,tg=g.tubeTarget;
+  return {mode:g.mode,phase:g.phase,t:g.t,level:g.level,win:g.win,side:g.tubeSide,
+    l:n&&n.lv,r:n&&n.rv,root:{rev:g.nodes[0].revealed,lv:g.nodes[0].lv,rv:g.nodes[0].rv},
+    tn:tn?{rev:tn.revealed,lv:tn.lv,rv:tn.rv}:null,
+    dist:(tg&&g.phase==='tube')?Math.hypot(g.b.x-tg.x,g.b.y-tg.y):null,
+    nodes:g.nodes.map(x=>({rev:x.revealed,entered:x.entered}))}})()`;
+
+let failed = 0;
+const check = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) failed++; };
+const sleep = (pg, ms) => pg.waitForTimeout(ms);
+
+const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
+const errs = [];
+async function fresh() {
+  const pg = await browser.newPage({ viewport: { width: 400, height: 760 } });
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.addInitScript(`window.__BITREE_TEST=true;localStorage.setItem('bitree.v1',JSON.stringify({coins:0,best:0,owned:['Standard'],sel:'Standard',sound:false,tut:true}))`);
+  await pg.goto(pathToFileURL(path.join(root, 'index.html')).href);
+  await sleep(pg, 400);
+  return pg;
+}
+
+// 1. The first pair is on screen from the start, and a pick made while the ball is still dropping is kept.
+{
+  const pg = await fresh();
+  await pg.click('#playBtn');
+  let st = await pg.evaluate(STATE);
+  check(st.phase === 'drop' && st.root.rev && Number.isInteger(st.root.lv) && Number.isInteger(st.root.rv),
+    `first pair is visible while the ball is still dropping (${st.root.lv} / ${st.root.rv})`);
+  await pg.keyboard.press('ArrowRight');
+  for (let i = 0; i < 400; i++) { st = await pg.evaluate(STATE); if (st.phase !== 'drop') break; await sleep(pg, 4); }
+  check(st.phase === 'tube' && st.side === 'R', `early pick is used the moment the ball reaches the root (phase ${st.phase}, side ${st.side})`);
+  await pg.close();
+}
+
+// 2. Full playthrough with the larger-value strategy
+{
+  const pg = await fresh();
+  await pg.click('#playBtn');
+  const wins = []; let levels = 0, hiddenOk = true, revealOk = true, revealedInTube = 0, pickedEarly = 0, earlyOk = true;
+  let expect = null;
+  for (let i = 0; i < 6000; i++) {
+    const st = await pg.evaluate(STATE);
+    if (st.mode !== 'playing') break;
+    if (expect && st.level === expect.level + 1) {          // the ball just arrived after an early pick
+      if (!(st.phase === 'tube' && st.side === expect.side)) earlyOk = false;
+      pickedEarly++; expect = null;
+    }
+    if (st.level > levels) { levels = st.level; wins.push(st.win); }
+    if (levels >= 45) break;
+    if (st.phase === 'at') {
+      // no node that the ball has not entered may show its children
+      for (const nd of st.nodes) if (!nd.entered && nd.rev) hiddenOk = false;
+      if (st.t < 0.05) await pg.keyboard.press(st.l > st.r ? 'ArrowLeft' : 'ArrowRight');
+    } else if (st.phase === 'tube' && st.tn) {
+      if (st.tn.rev) {
+        revealedInTube++;
+        if (st.dist > NODE_R + 0.06) revealOk = false;        // shown only once the ball is inside the circle
+        if (!expect && st.tn.lv !== null) {                   // pick right away, before the ball is at the center
+          const side = st.tn.lv > st.tn.rv ? 'L' : 'R';
+          await pg.keyboard.press(side === 'L' ? 'ArrowLeft' : 'ArrowRight');
+          expect = { level: st.level, side };
+        }
+      }
+    }
+    await sleep(pg, 4);
+  }
+  check(levels >= 45, `played ${levels} levels`);
+  check(hiddenOk, 'a circle the ball has not entered never shows its children');
+  check(revealedInTube > 0 && revealOk, 'the next pair appears only once the ball is inside the chosen circle');
+  check(pickedEarly > 5 && earlyOk, `a pick made as soon as the pair appears is used on arrival (${pickedEarly} times)`);
+  check(wins.every((w, i) => i === 0 || w <= wins[i - 1] + 1e-9), 'choice window never grows');
+  check(wins[0] > wins.at(-1), `game speeds up: window ${wins[0].toFixed(2)}s to ${wins.at(-1).toFixed(2)}s`);
+  check(Math.abs(wins.at(-1) - wins.at(-8)) < 1e-9, 'speed stops rising at the cap');
+  check(wins.at(-1) >= 0.6, `capped window stays playable (${wins.at(-1).toFixed(2)}s)`);
+  await pg.close();
+}
+
+check(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
+await browser.close();
+process.exit(failed ? 1 : 0);

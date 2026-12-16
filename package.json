@@ -5,11 +5,16 @@
   "private": true,
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tests/logic.test.js"
+    "test": "node tests/logic.test.js && node tests/e2e.mjs",
+    "test:logic": "node tests/logic.test.js",
+    "test:e2e": "node tests/e2e.mjs"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/FabiGjuzi/BiTreeWeb.git"
   },
-  "author": "FabiGjuzi"
+  "author": "FabiGjuzi",
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
 }

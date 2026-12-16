@@ -6,9 +6,9 @@ The original was built in C# with Unity3D by QuBitzz. This project reimplements 
 
 ## How to play
 
-1. The ball drops into the top circle.
-2. As soon as the ball is in a circle, the two branches below it show their numbers. Choose a side.
-3. The ball travels down the chosen branch. When it arrives, the next two branches appear and you choose again.
+1. The ball drops towards the top circle. The two branches below that circle are already on screen, so you can choose a side while the ball is still dropping.
+2. The ball travels down the chosen branch.
+3. When the ball goes into the chosen circle, the two branches below that circle appear at once, and you can choose again immediately. They stay hidden until then.
 4. A zero ends the run, and so does waiting too long, because the ball falls through the circle.
 
 The game speeds up as you progress and stops speeding up at a fixed maximum, so long runs stay playable.
@@ -20,7 +20,7 @@ The game speeds up as you progress and stops speeding up at a fixed maximum, so 
 | Arrow keys or `A` / `D` | Choose a branch |
 | `Enter` or `Space` | Play, or restart on the end screen |
 
-A choice made in the last fraction of a second before the ball reaches a circle is applied the moment the circle appears.
+A choice is kept as soon as the numbers it refers to are on screen, so it is applied the moment the ball arrives. A press made just before the numbers appear, within 0.15 seconds of the ball arriving, also counts.
 
 ## Rules carried over from the original
 
@@ -36,7 +36,7 @@ These come from the Unity scripts of the original game.
 ## What differs from the original
 
 - The speed rises by 2.5 % of the starting speed per circle and is capped at 1.7 times the starting speed, which it reaches after about 28 circles. The original increased gravity without a limit.
-- The next two branches are generated when the ball reaches a circle, not when the player chooses it.
+- The next two branches are generated when the ball goes into a circle, not when the player chooses that circle. The first pair is shown from the start.
 - The ball art is drawn in code, and the sounds are generated with the Web Audio API.
 - Ads, Google Play Games and Game Center are not included. The best score and the coins are stored in the browser (`localStorage`), with an in-memory fallback when storage is blocked.
 - Sharing copies the score to the clipboard.
@@ -57,23 +57,25 @@ The only external request is the Comfortaa font from Google Fonts. The game fall
 The rules are tested without a browser:
 
 ```sh
-node tests/logic.test.js
+npm run test:logic
 ```
 
-An end-to-end test plays the game in headless Chrome and checks that branches stay hidden until the ball arrives, that the speed rises and stops at the cap, and that an early key press is applied on arrival.
+An end-to-end test plays the game in headless Chrome. It checks that the first pair is visible from the start, that the next pair appears only once the ball is inside the chosen circle, that an early pick is applied on arrival, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
 
 ```sh
-pip install playwright
-python3 tests/e2e.py /path/to/chrome
+npm install
+npm run test:e2e -- /path/to/chrome
 ```
+
+`npm test` runs both.
 
 ## Project layout
 
 ```
 index.html          the whole game (markup, styles and script)
 tests/logic.test.js unit tests for the game rules
-tests/e2e.py        automated playthrough in headless Chrome
-package.json        defines `npm test`
+tests/e2e.mjs       automated playthrough in headless Chrome
+package.json        defines `npm test`; the only dependency is playwright-core, for the e2e test
 ```
 
 The pure game rules sit between the `//#LOGIC-START` and `//#LOGIC-END` markers in `index.html`, which is how the tests load them.

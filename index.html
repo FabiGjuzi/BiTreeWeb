@@ -243,10 +243,11 @@ function refreshHud(){
 
 /* ---------- play flow ---------- */
 function startRun(){
-  const root=G.nodes[0];root.lv=root.rv=null;root.revealed=false;root.rt=0;
+  /* The first pair of branches is already on screen, so the player can pick while the ball is still dropping. */
   G.mode='playing';G.phase='drop';G.t=0;G.buf=null;view('playing');
 }
-/* A node's children are generated when the ball reaches the node, never earlier. */
+/* A node's children are generated when the ball goes into that node's circle, never earlier.
+   From that moment they are on screen and can be picked. The root is the exception: it is generated at the start. */
 function reveal(n){
   if(n.revealed)return;
   const [l,r]=genValues(n.from===null?9:n.from,Math.random);
@@ -263,11 +264,17 @@ function enterNode(n){
     pulseSound(n.from);
   }else pulseSound(1);
   /* A choice made in the last instant before arrival counts as soon as the node appears. */
-  if(G.buf&&G.time-G.buf.at<=0.15){const sd=G.buf.side;G.buf=null;choose(sd);}else G.buf=null;
+  if(G.buf&&(G.buf.visible||G.time-G.buf.at<=0.15)){const sd=G.buf.side;G.buf=null;choose(sd);}else G.buf=null;
 }
 function choose(side){
   if(!G||G.mode!=='playing')return;
-  if(G.phase==='drop'||G.phase==='tube'){G.buf={side,at:G.time};return;}
+  if(G.phase==='drop'){G.buf={side,at:G.time,visible:true};return;}
+  if(G.phase==='tube'){
+    /* If the next pair is already showing, the pick is kept until the ball arrives. If it is not showing yet,
+       the press only counts when it is made in the last instant before arrival. */
+    const seen=!!(G.tubeNext&&G.tubeNext.revealed);
+    G.buf={side,at:G.time,visible:seen};return;
+  }
   if(G.phase!=='at')return;
   const n=G.cur,val=side==='L'?n.lv:n.rv,o=OFFSET[side];
   const cx=n.x+o.x,cy=n.y+o.y;
@@ -321,6 +328,7 @@ function update(dt){
       const u=Math.min(1,G.t/G.tubeDur),e=u*(0.4+0.6*u);
       const s=G.s0+(1-G.s0)*e,n=G.tubeNode,tg=G.tubeTarget;
       G.b.x=bezX(n.x,tg.x,s);G.b.y=bezY(n.y,tg.y,s);
+      if(G.tubeNext&&!G.tubeNext.revealed&&Math.hypot(G.b.x-tg.x,G.b.y-tg.y)<=NODE_R)reveal(G.tubeNext);
       if(u>=1){
         if(G.tubeVal!==0)enterNode(G.tubeNext);
         else{G.b.x=tg.x;G.b.y=tg.y;die('zero');}
@@ -336,7 +344,7 @@ function update(dt){
   G.camY+=(target-G.camY)*Math.min(1,dt*6);
   const tx=G.mode==='ready'?0:(G.cur?G.cur.x:0)*0.6+G.b.x*0.4;
   G.camX+=(tx-G.camX)*Math.min(1,dt*5);
-  for(const n of G.nodes)if(n.revealed&&n.rt<1)n.rt=Math.min(1,n.rt+dt/0.22);
+  for(const n of G.nodes)if(n.revealed&&n.rt<1)n.rt=Math.min(1,n.rt+dt/0.12);
   for(const r of G.rings)r.t+=dt;
   G.rings=G.rings.filter(r=>r.t<0.7);
   for(const p of G.parts){p.age+=dt;p.vy-=9*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;}
@@ -385,17 +393,17 @@ function drawTree(){
   const base=ctx.globalAlpha;
   for(const n of G.nodes){
     if(!n.revealed)continue;
-    ctx.globalAlpha=base*n.rt;ctx.lineWidth=0.34*ppu*(0.4+0.6*n.rt);
+    ctx.globalAlpha=base*(0.5+0.5*n.rt);ctx.lineWidth=0.34*ppu*(0.7+0.3*n.rt);
     tubePath(n,'L');ctx.stroke();tubePath(n,'R');ctx.stroke();
   }
   ctx.globalAlpha=base;
   for(const n of G.nodes){
     circle(n.x,n.y,NODE_R,'#fff');
     if(!n.revealed)continue;
-    ctx.globalAlpha=base*n.rt;
+    ctx.globalAlpha=base*(0.5+0.5*n.rt);
     for(const side of ['L','R']){
       const o=OFFSET[side];
-      circle(n.x+o.x,n.y+o.y,NODE_R*(0.55+0.45*n.rt),'#fff');
+      circle(n.x+o.x,n.y+o.y,NODE_R*(0.8+0.2*n.rt),'#fff');
     }
     ctx.globalAlpha=base;
   }
@@ -405,8 +413,8 @@ function drawTree(){
   ctx.font='700 '+Math.round(0.78*ppu)+'px Comfortaa, ui-rounded, system-ui, sans-serif';
   const dimDigits=(G.mode==='ready'||stage.dataset.view==='ended')?0.3:1;
   for(const n of G.nodes){
-    if(!n.revealed||n.rt<0.5)continue;
-    ctx.globalAlpha=dimDigits*Math.min(1,(n.rt-0.5)*2);
+    if(!n.revealed)continue;
+    ctx.globalAlpha=dimDigits*(0.6+0.4*n.rt);
     for(const side of ['L','R']){
       const o=OFFSET[side],cx=n.x+o.x,cy=n.y+o.y;
       const covered=n.next&&n.sel===side&&n.next.entered;
