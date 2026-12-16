@@ -8,7 +8,7 @@ The original was built in C# with Unity3D by QuBitzz. This project reimplements 
 
 1. The ball drops towards the top circle. The two branches below that circle are already on screen, so you can choose a side while the ball is still dropping.
 2. The ball travels down the chosen branch.
-3. When the ball goes into the chosen circle, the two branches below that circle appear at once, and you can choose again immediately. They stay hidden until then.
+3. As soon as the ball has left the circle it came from, the two branches below the circle it is heading for appear, and you can choose one right away, before the ball is inside that circle. The choice is shown with a cyan ring and is used the moment the ball arrives. Nothing deeper than that pair is shown.
 4. A zero ends the run, and so does waiting too long, because the ball falls through the circle.
 
 The game speeds up as you progress and stops speeding up at a fixed maximum, so long runs stay playable.
@@ -20,7 +20,7 @@ The game speeds up as you progress and stops speeding up at a fixed maximum, so 
 | Arrow keys or `A` / `D` | Choose a branch |
 | `Enter` or `Space` | Play, or restart on the end screen |
 
-A choice is kept as soon as the numbers it refers to are on screen, so it is applied the moment the ball arrives. A press made just before the numbers appear, within 0.15 seconds of the ball arriving, also counts.
+A choice is kept as soon as the numbers it refers to are on screen, so it is applied the moment the ball arrives. A press made before the numbers appear counts only if it is made within 0.15 seconds of the ball arriving.
 
 ## Rules carried over from the original
 
@@ -36,7 +36,7 @@ These come from the Unity scripts of the original game.
 ## What differs from the original
 
 - The speed rises by 2.5 % of the starting speed per circle and is capped at 1.7 times the starting speed, which it reaches after about 28 circles. The original increased gravity without a limit.
-- The next two branches are generated when the ball goes into a circle, not when the player chooses that circle. The first pair is shown from the start.
+- The two branches under a chosen circle are generated when the ball has left the previous circle and is heading for the chosen one, not at the instant of the swipe. The first pair is shown from the start, and the player can pick from any pair that is on screen without waiting for the ball.
 - The ball art is drawn in code, and the sounds are generated with the Web Audio API.
 - Ads, Google Play Games and Game Center are not included. The best score and the coins are stored in the browser (`localStorage`), with an in-memory fallback when storage is blocked.
 - Sharing copies the score to the clipboard.
@@ -60,7 +60,7 @@ The rules are tested without a browser:
 npm run test:logic
 ```
 
-An end-to-end test plays the game in headless Chrome. It checks that the first pair is visible from the start, that the next pair appears only once the ball is inside the chosen circle, that an early pick is applied on arrival, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
+An end-to-end test plays the game in headless Chrome. It checks that the first pair is visible from the start, that the next pair appears after the ball has left its previous circle and before it reaches the chosen one, that an early pick is applied on arrival, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
 
 ```sh
 npm install

@@ -12,6 +12,7 @@ const STATE = `(()=>{const g=__bitree.G(),n=g.cur,tn=g.tubeNext,tg=g.tubeTarget;
     l:n&&n.lv,r:n&&n.rv,root:{rev:g.nodes[0].revealed,lv:g.nodes[0].lv,rv:g.nodes[0].rv},
     tn:tn?{rev:tn.revealed,lv:tn.lv,rv:tn.rv}:null,
     dist:(tg&&g.phase==='tube')?Math.hypot(g.b.x-tg.x,g.b.y-tg.y):null,
+    away:(g.tubeNode&&g.phase==='tube')?Math.hypot(g.b.x-g.tubeNode.x,g.b.y-g.tubeNode.y):null,
     nodes:g.nodes.map(x=>({rev:x.revealed,entered:x.entered}))}})()`;
 
 let failed = 0;
@@ -47,7 +48,7 @@ async function fresh() {
   const pg = await fresh();
   await pg.click('#playBtn');
   const wins = []; let levels = 0, hiddenOk = true, revealOk = true, revealedInTube = 0, pickedEarly = 0, earlyOk = true;
-  let expect = null;
+  let expect = null, shownBeforeArrival = 0;
   for (let i = 0; i < 6000; i++) {
     const st = await pg.evaluate(STATE);
     if (st.mode !== 'playing') break;
@@ -64,7 +65,8 @@ async function fresh() {
     } else if (st.phase === 'tube' && st.tn) {
       if (st.tn.rev) {
         revealedInTube++;
-        if (st.dist > NODE_R + 0.06) revealOk = false;        // shown only once the ball is inside the circle
+        if (st.away < NODE_R - 0.06) revealOk = false;        // never while the ball is still inside the circle it came from
+        if (st.dist > NODE_R + 0.15) shownBeforeArrival++;    // shown while the ball is still on its way to the chosen circle
         if (!expect && st.tn.lv !== null) {                   // pick right away, before the ball is at the center
           const side = st.tn.lv > st.tn.rv ? 'L' : 'R';
           await pg.keyboard.press(side === 'L' ? 'ArrowLeft' : 'ArrowRight');
@@ -75,8 +77,9 @@ async function fresh() {
     await sleep(pg, 4);
   }
   check(levels >= 45, `played ${levels} levels`);
-  check(hiddenOk, 'a circle the ball has not entered never shows its children');
-  check(revealedInTube > 0 && revealOk, 'the next pair appears only once the ball is inside the chosen circle');
+  check(hiddenOk, 'no pair is shown for a circle the ball has not been chosen towards');
+  check(revealedInTube > 0 && revealOk, 'the pair appears only after the ball has left the circle it came from');
+  check(shownBeforeArrival > 20, `the pair is on screen while the ball is still heading for the chosen circle (${shownBeforeArrival} samples)`);
   check(pickedEarly > 5 && earlyOk, `a pick made as soon as the pair appears is used on arrival (${pickedEarly} times)`);
   check(wins.every((w, i) => i === 0 || w <= wins[i - 1] + 1e-9), 'choice window never grows');
   check(wins[0] > wins.at(-1), `game speeds up: window ${wins[0].toFixed(2)}s to ${wins.at(-1).toFixed(2)}s`);

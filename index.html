@@ -246,8 +246,9 @@ function startRun(){
   /* The first pair of branches is already on screen, so the player can pick while the ball is still dropping. */
   G.mode='playing';G.phase='drop';G.t=0;G.buf=null;view('playing');
 }
-/* A node's children are generated when the ball goes into that node's circle, never earlier.
-   From that moment they are on screen and can be picked. The root is the exception: it is generated at the start. */
+/* A chosen circle's pair is generated as soon as the ball has left the circle it came from and is heading for the
+   chosen one. From that moment the pair is on screen and can be picked, before the ball is inside the new circle.
+   The pair under the root is generated at the start. Nothing deeper than that is ever shown. */
 function reveal(n){
   if(n.revealed)return;
   const [l,r]=genValues(n.from===null?9:n.from,Math.random);
@@ -270,8 +271,8 @@ function choose(side){
   if(!G||G.mode!=='playing')return;
   if(G.phase==='drop'){G.buf={side,at:G.time,visible:true};return;}
   if(G.phase==='tube'){
-    /* If the next pair is already showing, the pick is kept until the ball arrives. If it is not showing yet,
-       the press only counts when it is made in the last instant before arrival. */
+    /* If the pair is already showing, the pick is kept until the ball arrives and is used at once. If it is not
+       showing yet, the press only counts when it is made in the last instant before arrival. */
     const seen=!!(G.tubeNext&&G.tubeNext.revealed);
     G.buf={side,at:G.time,visible:seen};return;
   }
@@ -328,7 +329,7 @@ function update(dt){
       const u=Math.min(1,G.t/G.tubeDur),e=u*(0.4+0.6*u);
       const s=G.s0+(1-G.s0)*e,n=G.tubeNode,tg=G.tubeTarget;
       G.b.x=bezX(n.x,tg.x,s);G.b.y=bezY(n.y,tg.y,s);
-      if(G.tubeNext&&!G.tubeNext.revealed&&Math.hypot(G.b.x-tg.x,G.b.y-tg.y)<=NODE_R)reveal(G.tubeNext);
+      if(G.tubeNext&&!G.tubeNext.revealed&&Math.hypot(G.b.x-n.x,G.b.y-n.y)>=NODE_R)reveal(G.tubeNext);
       if(u>=1){
         if(G.tubeVal!==0)enterNode(G.tubeNext);
         else{G.b.x=tg.x;G.b.y=tg.y;die('zero');}
@@ -433,6 +434,14 @@ function drawRings(){
     ctx.lineWidth=0.16*ppu*(1-u*0.6);ctx.stroke();
   }
 }
+function drawQueued(){
+  if(!G.buf||!G.buf.visible)return;
+  const n=G.phase==='drop'?G.nodes[0]:(G.phase==='tube'?G.tubeNext:null);
+  if(!n||!n.revealed)return;
+  const o=OFFSET[G.buf.side],c=ctx;
+  c.save();c.beginPath();c.arc(wx(n.x+o.x),wy(n.y+o.y),(NODE_R+0.1)*ppu,0,Math.PI*2);
+  c.strokeStyle='#60ffff';c.lineWidth=0.11*ppu;c.globalAlpha=0.9;c.stroke();c.restore();
+}
 function drawParticles(){
   for(const p of G.parts){
     const a=1-p.age/p.life,c=p.c;
@@ -477,7 +486,7 @@ function drawPlayer(){
 }
 function render(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBackground();drawTree();drawRings();drawPlayer();drawParticles();
+  drawBackground();drawTree();drawQueued();drawRings();drawPlayer();drawParticles();
 }
 
 /* ---------- loop ---------- */
