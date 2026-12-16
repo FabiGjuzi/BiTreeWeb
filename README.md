@@ -26,12 +26,21 @@ A choice is kept as soon as the numbers it refers to are on screen, so it is app
 
 These come from the Unity scripts of the original game.
 
-- Every number is between 0 and 9. The first pair of numbers is generated from a 9.
-- Each new number is generated from the number the ball just took: it goes up by one with 30 % probability, down by one with 55 % probability and down by two with 15 % probability, and it is then limited to the range 0 to 9.
-- A pair is never `0` and `0`, so there is always a safe branch, and the two numbers are placed on the left and right at random.
+- Every number is between 0 and 9, and a branch that ends in a zero ends the run.
 - Taking a branch adds its number to the score, multiplied by the multiplier of the selected ball.
 - At the end of a run the player earns `floor(score / (25 × multiplier))` coins.
 - There are eight balls. The standard ball is free with a multiplier of x1.0. The other seven (red, summer, candy, rainbow, football, poker, basketball) cost 200 coins each, give x1.1 and come with their own background colors and pulse effect.
+
+## How the numbers are generated
+
+This replaces the random-walk rule of the original game, which did not depend on which branch the player chose.
+
+- When the player takes the **higher** number of a pair, the pair under that circle holds numbers that are **equal or higher** than the circle's value, up to 9. A tie counts as the higher number.
+- When the player takes the **lower** number, the pair under that circle holds numbers that are **equal or lower** than the circle's value, down to 0.
+- Each number in a pair is 0, 1 or 2 steps away from the circle's value in that direction, with odds of 20 %, 45 % and 35 %. The two numbers of a pair differ whenever the range allows it, so there is always a real choice and a pair is never `0` and `0`.
+- The first pair is generated as if the ball had taken the higher number of a 7, so it holds numbers from 7 to 9.
+
+As a result, always taking the higher number never meets a zero, and always taking the lower number reaches a zero within nine picks. A player who took a lower number can recover by taking the higher number of the next pair.
 
 ## What differs from the original
 
@@ -61,7 +70,7 @@ The rules are tested without a browser:
 npm run test:logic
 ```
 
-An end-to-end test plays the game in headless Chrome. It checks that the first pair is visible from the start, that the next pair appears after the ball has left its previous circle and before it reaches the chosen one, that an early pick is applied on arrival, that no shown circle is cut off by the screen edge, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
+An end-to-end test plays the game in headless Chrome. It checks that the pair under a circle follows the player's pick, that the first pair is visible from the start, that the next pair appears after the ball has left its previous circle and before it reaches the chosen one, that an early pick is applied on arrival, that no shown circle is cut off by the screen edge, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
 
 ```sh
 npm install

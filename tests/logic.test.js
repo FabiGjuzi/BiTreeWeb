@@ -4,28 +4,74 @@ const fs = require('fs');
 const path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const block = src.split('//#LOGIC-START')[1].split('//#LOGIC-END')[0];
-const L = new Function(block + ';return {OFFSET,MAX_SPEED,extractValue,genValues,speed,timing,earnedCoins,bezY,bezX,findS};')();
+const L = new Function(block + ';return {OFFSET,MAX_SPEED,ROOT_VALUE,genPair,pickDir,speed,timing,earnedCoins,bezY,bezX,findS};')();
 
 let s = 12345;
 const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
 let failed = 0;
 const check = (cond, msg) => { if (!cond) { failed++; console.log('FAIL', msg); } };
 
-// Value generation follows the original: +1 with 30%, -1 with 55%, -2 with 15%.
+// A pair under a circle follows the pick: 'up' gives values >= the circle's value, 'down' gives values <= it.
 {
-  const N = 200000, cnt = {};
-  for (let i = 0; i < N; i++) { const v = L.extractValue(5, rnd); cnt[v] = (cnt[v] || 0) + 1; }
-  const p = k => (cnt[k] || 0) / N;
-  check(Math.abs(p(6) - 0.30) < 0.01 && Math.abs(p(4) - 0.55) < 0.01 && Math.abs(p(3) - 0.15) < 0.01, 'value distribution');
+  const N = 100000;
+  for (const dir of ['up', 'down']) {
+    for (let v = 1; v <= 9; v++) {
+      const cnt = [0, 0, 0];
+      let distinct = 0;
+      for (let i = 0; i < N; i++) {
+        const [a, b] = L.genPair(v, dir, rnd);
+        for (const x of [a, b]) {
+          check(Number.isInteger(x) && x >= 0 && x <= 9, `${dir} ${v}: value in 0..9`);
+          check(dir === 'up' ? x >= v : x <= v, `${dir} ${v}: value ${x} on the wrong side`);
+          check(Math.abs(x - v) <= 2, `${dir} ${v}: value ${x} more than 2 away`);
+        }
+        check(!(a === 0 && b === 0), `${dir} ${v}: pair is [0,0]`);
+        if (a !== b) distinct++;
+        for (const x of [a, b]) cnt[Math.abs(x - v)]++;
+      }
+      const room = dir === 'up' ? 9 - v : v;       // steps available in that direction
+      if (room >= 1) check(distinct === N, `${dir} ${v}: pair always has two different numbers`);
+      else check(distinct === 0, `${dir} ${v}: no room, pair is a tie`);
+      if (room >= 2) {                              // odds of 0, 1, 2 steps away: about 20 / 45 / 35 percent
+        const t = cnt[0] + cnt[1] + cnt[2], p = cnt.map(c => c / t);
+        check(p[1] > p[0] && p[2] > p[0], `${dir} ${v}: bigger steps are more likely than a repeat (${p.map(x => x.toFixed(2))})`);
+      }
+    }
+  }
+  check(L.genPair(9, 'up', rnd).join() === '9,9', 'a 9 can only be followed by 9 and 9 after a higher pick');
+  check(L.pickDir(5, 3) === 'up' && L.pickDir(3, 5) === 'down' && L.pickDir(4, 4) === 'up', 'higher pick is up, lower pick is down, a tie counts as up');
 }
-// Values stay in 0..9, and a pair is never [0,0].
-for (let i = 0; i < 50000; i++) {
-  const prev = Math.floor(rnd() * 10);
-  const v = L.extractValue(prev, rnd);
-  check(v >= 0 && v <= 9, 'range');
-  const [a, b] = L.genValues(prev, rnd);
-  check(!(a === 0 && b === 0), 'no [0,0] pair');
-  check(a >= 0 && b >= 0 && a <= 9 && b <= 9, 'pair range');
+// Walks through the tree. Always taking the higher number never meets a zero, always taking the lower one does.
+{
+  function walk(strategy, steps) {
+    let [l, r] = L.genPair(L.ROOT_VALUE, 'up', rnd), seenZeroPair = false;
+    for (let i = 0; i < steps; i++) {
+      const hi = Math.max(l, r), lo = Math.min(l, r);
+      const picked = strategy === 'higher' ? hi : lo, other = strategy === 'higher' ? lo : hi;
+      if (picked === 0) return { died: true, steps: i, seenZeroPair };
+      if (lo === 0) seenZeroPair = true;
+      [l, r] = L.genPair(picked, L.pickDir(picked, other), rnd);
+    }
+    return { died: false, steps, seenZeroPair };
+  }
+  let diedHigher = 0, maxLowerSteps = 0, zeroSeenHigher = 0, lowerDiedAll = true;
+  for (let t = 0; t < 20000; t++) {
+    const h = walk('higher', 200); if (h.died) diedHigher++; if (h.seenZeroPair) zeroSeenHigher++;
+    const lw = walk('lower', 200); if (!lw.died) lowerDiedAll = false; maxLowerSteps = Math.max(maxLowerSteps, lw.steps);
+  }
+  check(diedHigher === 0, 'always picking the higher number never ends in a zero');
+  check(zeroSeenHigher === 0, 'a zero never even shows up when always picking the higher number');
+  check(lowerDiedAll, 'always picking the lower number always ends in a zero');
+  check(maxLowerSteps <= 9, `the lower number leads to a zero within 9 picks (longest ${maxLowerSteps})`);
+  // Mixed play can recover: after a lower pick, the higher pick of the next pair goes back up.
+  let recovered = 0;
+  for (let t = 0; t < 5000; t++) {
+    let [l, r] = L.genPair(5, 'down', rnd);                 // a circle worth 5, reached by the lower pick
+    const hi = Math.max(l, r), lo = Math.min(l, r);
+    const [a, b] = L.genPair(hi, L.pickDir(hi, lo), rnd);   // pick the higher one of that pair
+    if (a >= hi && b >= hi) recovered++;
+  }
+  check(recovered === 5000, 'picking the higher number after a lower pick turns the values upwards again');
 }
 // Speed rises with progress, never falls, and stops at the cap.
 {
@@ -53,16 +99,6 @@ check(L.earnedCoins(100, 1.0) === 4 && L.earnedCoins(100, 1.1) === 3 && L.earned
   let py = y0;
   for (let i = 1; i <= 100; i++) { const y = L.bezY(y0, cy, i / 100); check(y <= py + 1e-12, 'monotone'); py = y; }
   for (const t of [0, 0.3, 0.77, 1]) check(Math.abs(L.findS(y0, cy, L.bezY(y0, cy, t)) - t) < 1e-4, 'findS ' + t);
-}
-// A player who always picks the larger value is never forced into a zero.
-{
-  let alive = 0;
-  for (let t = 0; t < 2000; t++) {
-    let [l, r] = L.genValues(9, rnd), ok = true;
-    for (let lvl = 0; lvl < 50; lvl++) { const pick = Math.max(l, r); if (pick === 0) { ok = false; break; } [l, r] = L.genValues(pick, rnd); }
-    if (ok) alive++;
-  }
-  check(alive === 2000, 'larger-value strategy always survives');
 }
 console.log(failed ? failed + ' check(s) failed' : 'All logic tests passed');
 process.exit(failed ? 1 : 0);

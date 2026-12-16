@@ -11,6 +11,8 @@ const STATE = `(()=>{const g=__bitree.G(),n=g.cur,tn=g.tubeNext,tg=g.tubeTarget;
   return {mode:g.mode,phase:g.phase,t:g.t,level:g.level,win:g.win,side:g.tubeSide,
     l:n&&n.lv,r:n&&n.rv,root:{rev:g.nodes[0].revealed,lv:g.nodes[0].lv,rv:g.nodes[0].rv},
     tn:tn?{rev:tn.revealed,lv:tn.lv,rv:tn.rv}:null,
+    rule:(tn&&tn.revealed&&g.tubeNode)?(()=>{const p=g.tubeNode,val=g.tubeVal,other=g.tubeSide==='L'?p.rv:p.lv,dir=val>=other?'up':'down';
+      const ok=tn.dir===dir&&(dir==='up'?(tn.lv>=val&&tn.rv>=val):(tn.lv<=val&&tn.rv<=val));return {ok,dir};})():null,
     dist:(tg&&g.phase==='tube')?Math.hypot(g.b.x-tg.x,g.b.y-tg.y):null,
     away:(g.tubeNode&&g.phase==='tube')?Math.hypot(g.b.x-g.tubeNode.x,g.b.y-g.tubeNode.y):null,
     nodes:g.nodes.map(x=>({rev:x.revealed,entered:x.entered})),
@@ -91,6 +93,32 @@ async function fresh() {
   check(wins[0] > wins.at(-1), `game speeds up: window ${wins[0].toFixed(2)}s to ${wins.at(-1).toFixed(2)}s`);
   check(Math.abs(wins.at(-1) - wins.at(-8)) < 1e-9, 'speed stops rising at the cap');
   check(wins.at(-1) >= 0.6, `capped window stays playable (${wins.at(-1).toFixed(2)}s)`);
+  await pg.close();
+}
+
+// 3. The pair under a circle follows the pick: higher number gives equal or higher, lower number gives equal or lower.
+{
+  const pg = await fresh();
+  const seen = { up: 0, down: 0 }; let bad = 0, games = 0, pairs = 0;
+  for (let g = 0; g < 12; g++) {
+    if (g > 0) { await pg.click('#againBtn', { timeout: 8000 }).catch(() => {}); }
+    await pg.waitForSelector('#playBtn', { state: 'visible', timeout: 8000 });
+    await pg.click('#playBtn'); games++;
+    let lastKey = '';
+    for (let i = 0; i < 4000; i++) {
+      const st = await pg.evaluate(STATE);
+      if (st.mode !== 'playing') break;
+      if (st.rule) {
+        const key = st.level + ':' + st.rule.dir;
+        if (key !== lastKey) { lastKey = key; pairs++; seen[st.rule.dir]++; if (!st.rule.ok) bad++; }
+      }
+      if (st.phase === 'at') await pg.keyboard.press(Math.random() < 0.5 ? 'ArrowLeft' : 'ArrowRight');
+      await sleep(pg, 4);
+    }
+    await sleep(pg, 1100);                              // wait for the end screen
+  }
+  check(bad === 0, `the pair always follows the pick (${pairs} pairs over ${games} random games)`);
+  check(seen.up > 10 && seen.down > 10, `both kinds of pick were played (higher ${seen.up}, lower ${seen.down})`);
   await pg.close();
 }
 
