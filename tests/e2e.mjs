@@ -12,7 +12,10 @@ const STATE = `(()=>{const g=__bitree.G(),n=g.cur,tn=g.tubeNext,tg=g.tubeTarget;
     l:n&&n.lv,r:n&&n.rv,root:{rev:g.nodes[0].revealed,lv:g.nodes[0].lv,rv:g.nodes[0].rv},
     tn:tn?{rev:tn.revealed,lv:tn.lv,rv:tn.rv}:null,
     rule:(tn&&tn.revealed&&g.tubeNode)?(()=>{const p=g.tubeNode,val=g.tubeVal,other=g.tubeSide==='L'?p.rv:p.lv,dir=val>=other?'up':'down';
-      const ok=tn.dir===dir&&(dir==='up'?(tn.lv>=val&&tn.rv>=val):(tn.lv<=val&&tn.rv<=val));return {ok,dir};})():null,
+      const cap=dir==='up'&&val===9;   // at the top the pair is a 9 plus an 8 or a 7
+      const within=[tn.lv,tn.rv].every(x=>Math.abs(x-val)<=2)&&tn.lv!==tn.rv;
+      const side=cap?([tn.lv,tn.rv].includes(9)):(dir==='up'?(tn.lv>=val&&tn.rv>=val):(tn.lv<=val&&tn.rv<=val));
+      return {ok:tn.dir===dir&&within&&side,dir};})():null,
     dist:(tg&&g.phase==='tube')?Math.hypot(g.b.x-tg.x,g.b.y-tg.y):null,
     away:(g.tubeNode&&g.phase==='tube')?Math.hypot(g.b.x-g.tubeNode.x,g.b.y-g.tubeNode.y):null,
     nodes:g.nodes.map(x=>({rev:x.revealed,entered:x.entered})),

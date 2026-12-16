@@ -151,14 +151,22 @@ const OFFSET={L:{x:-2.039,y:-3.092},R:{x:2.12,y:-3.092}};
 /* The pair under a circle depends on how the player got there.
    Picking the higher number of the previous pair ('up') gives a pair that is equal or higher than the circle's value.
    Picking the lower number ('down') gives a pair that is equal or lower. Both numbers stay between 0 and 9.
-   The two numbers differ whenever the range allows it, so a pair is never [0,0] and there is always a real choice.
-   STEP_W holds the odds of a number being 0, 1 or 2 steps away from the circle's value in that direction. */
+   STEP_W holds the odds of a number being 0, 1 or 2 steps away from the circle's value in that direction.
+   Every number stays within 2 of the circle's value, and the two numbers always differ, so a pair is never [0,0]
+   and there is always a real choice. When the range in that direction runs out (a 9 after a higher pick), the pair is
+   the circle's own value plus a number 1 or 2 steps back the other way, for example 9 with an 8 or a 7. */
 const STEP_W=[0.2,0.45,0.35];
 function genPair(v,dir,rnd){
   const sgn=dir==='up'?1:-1,opts=[];
   for(let d=0;d<=2;d++){const x=v+sgn*d;if(x>=0&&x<=9)opts.push({x,w:STEP_W[d]});}
   const draw=list=>{let r=rnd()*list.reduce((a,o)=>a+o.w,0);for(const o of list){r-=o.w;if(r<0)return o;}return list[list.length-1];};
-  const a=draw(opts),rest=opts.filter(o=>o!==a),b=rest.length?draw(rest):a;
+  let a,b;
+  if(opts.length>=2){a=draw(opts);b=draw(opts.filter(o=>o!==a));}
+  else{
+    const back=[];
+    for(let d=1;d<=2;d++){const x=v-sgn*d;if(x>=0&&x<=9)back.push({x,w:1});}
+    a=opts[0];b=draw(back);
+  }
   return rnd()<0.5?[a.x,b.x]:[b.x,a.x];
 }
 /* 'up' when the picked number is the higher one (a tie counts as higher), otherwise 'down'. */

@@ -22,23 +22,28 @@ const check = (cond, msg) => { if (!cond) { failed++; console.log('FAIL', msg); 
         const [a, b] = L.genPair(v, dir, rnd);
         for (const x of [a, b]) {
           check(Number.isInteger(x) && x >= 0 && x <= 9, `${dir} ${v}: value in 0..9`);
-          check(dir === 'up' ? x >= v : x <= v, `${dir} ${v}: value ${x} on the wrong side`);
+          const capped = dir === 'up' && v === 9;     // at the top the pair is a 9 plus an 8 or a 7
+          if (!capped) check(dir === 'up' ? x >= v : x <= v, `${dir} ${v}: value ${x} on the wrong side`);
           check(Math.abs(x - v) <= 2, `${dir} ${v}: value ${x} more than 2 away`);
         }
         check(!(a === 0 && b === 0), `${dir} ${v}: pair is [0,0]`);
         if (a !== b) distinct++;
+        if (dir === 'up' && v === 9) check((a === 9 && (b === 8 || b === 7)) || (b === 9 && (a === 8 || a === 7)), `up 9: pair is 9 with an 8 or a 7, got ${a},${b}`);
         for (const x of [a, b]) cnt[Math.abs(x - v)]++;
       }
       const room = dir === 'up' ? 9 - v : v;       // steps available in that direction
-      if (room >= 1) check(distinct === N, `${dir} ${v}: pair always has two different numbers`);
-      else check(distinct === 0, `${dir} ${v}: no room, pair is a tie`);
+      check(distinct === N, `${dir} ${v}: pair always has two different numbers`);
       if (room >= 2) {                              // odds of 0, 1, 2 steps away: about 20 / 45 / 35 percent
         const t = cnt[0] + cnt[1] + cnt[2], p = cnt.map(c => c / t);
         check(p[1] > p[0] && p[2] > p[0], `${dir} ${v}: bigger steps are more likely than a repeat (${p.map(x => x.toFixed(2))})`);
       }
     }
   }
-  check(L.genPair(9, 'up', rnd).join() === '9,9', 'a 9 can only be followed by 9 and 9 after a higher pick');
+  { // at the top, both the 8 and the 7 show up, and each about half of the time
+    let eight = 0, seven = 0;
+    for (let i = 0; i < 20000; i++) { const p = L.genPair(9, 'up', rnd); if (p.includes(8)) eight++; if (p.includes(7)) seven++; }
+    check(eight > 9000 && seven > 9000 && eight + seven === 20000, `a 9 is paired with an 8 or a 7 about equally often (${eight} / ${seven})`);
+  }
   check(L.pickDir(5, 3) === 'up' && L.pickDir(3, 5) === 'down' && L.pickDir(4, 4) === 'up', 'higher pick is up, lower pick is down, a tie counts as up');
 }
 // Walks through the tree. Always taking the higher number never meets a zero, always taking the lower one does.

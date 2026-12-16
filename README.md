@@ -37,10 +37,12 @@ This replaces the random-walk rule of the original game, which did not depend on
 
 - When the player takes the **higher** number of a pair, the pair under that circle holds numbers that are **equal or higher** than the circle's value, up to 9. A tie counts as the higher number.
 - When the player takes the **lower** number, the pair under that circle holds numbers that are **equal or lower** than the circle's value, down to 0.
-- Each number in a pair is 0, 1 or 2 steps away from the circle's value in that direction, with odds of 20 %, 45 % and 35 %. The two numbers of a pair differ whenever the range allows it, so there is always a real choice and a pair is never `0` and `0`.
+- Each number in a pair is 0, 1 or 2 steps away from the circle's value in that direction, with odds of 20 %, 45 % and 35 %. No number is ever more than 2 away from the circle's value.
+- The two numbers of a pair always differ, so there is always a real choice and a pair is never `0` and `0`.
+- At the top of the range there is no number higher than 9, so a 9 after a higher pick is paired with an 8 or a 7 (equally likely), never with another 9.
 - The first pair is generated as if the ball had taken the higher number of a 7, so it holds numbers from 7 to 9.
 
-As a result, always taking the higher number never meets a zero, and always taking the lower number reaches a zero within nine picks. A player who took a lower number can recover by taking the higher number of the next pair.
+As a result, always taking the higher number never meets a zero (it ends up choosing between a 9 and an 8 or a 7), and always taking the lower number reaches a zero within nine picks. A player who took a lower number can recover by taking the higher number of the next pair.
 
 ## What differs from the original
 
