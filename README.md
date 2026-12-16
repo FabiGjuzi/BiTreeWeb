@@ -53,6 +53,12 @@ As a result, always taking the higher number never meets a zero (it ends up choo
 - Ads, Google Play Games and Game Center are not included. The best score and the coins are stored in the browser (`localStorage`), with an in-memory fallback when storage is blocked.
 - Sharing copies the score to the clipboard.
 
+## Screens
+
+- **Phones and tablets** use the whole screen: the game fills the visible area exactly, follows the browser toolbars as they appear and hide, respects notches and rounded corners, and rotates cleanly. Held sideways, the game stays full height in a centered column, and the menu switches to a compact layout.
+- **Desktop** keeps a 520 px wide game column in the middle of the window.
+- The canvas is drawn at the screen's pixel density (up to 3x), so it stays sharp on high-resolution phones.
+
 ## Run it
 
 Open `index.html` in a browser. To serve it from a local web server instead:
@@ -79,13 +85,20 @@ npm install
 npm run test:e2e -- /path/to/chrome
 ```
 
-`npm test` runs both.
+A layout test opens the game on emulated phones (portrait, landscape, small), a tablet and a desktop window, and checks that the game fills the screen, that the canvas is sharp, that nothing scrolls, and that menu items fit without overlapping.
+
+```sh
+npm run test:layout -- /path/to/chrome
+```
+
+`npm test` runs all three.
 
 ## Project layout
 
 ```
 index.html          the whole game (markup, styles and script)
 tests/logic.test.js unit tests for the game rules
+tests/layout.mjs    screen-fit checks on phone, tablet and desktop sizes
 tests/e2e.mjs       automated playthrough in headless Chrome
 package.json        defines `npm test`; the only dependency is playwright-core, for the e2e test
 ```

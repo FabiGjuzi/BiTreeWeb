@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1c1d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>BiTree</title>
 <meta name="claude:search" content="BiTree is a one-thumb arcade reflex game. A ball falls down a binary tree and the player swipes left or right to pick the branch with the bigger number before the ball drops; a branch showing 0 ends the run. Coins buy new balls with their own color themes. It looks like a calm teal gradient with white circles, in the style of Flappy Bird-like endless mobile games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,10 +27,17 @@
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:var(--page);color:var(--paper);font-family:var(--font);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{height:100%;margin:0;background:var(--page);color:var(--paper);font-family:var(--font);overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+/* Pin the page to the visible area so the browser toolbars on phones never cover the bottom or let the page bounce. */
+html,body{position:fixed;inset:0;width:100%}
+@supports (height:100dvh){html,body{height:100dvh}}
 #stage{position:relative;height:100%;width:min(100%,520px);margin:0 auto;overflow:hidden;background:#222;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 20px 80px rgba(0,0,0,.6)}
+/* Touch screens: use the whole screen. The game column is as wide as the screen allows, but never wider than
+   three quarters of the screen height, so holding the phone sideways shows the full game in the middle. */
+@media (pointer:coarse){#stage{width:min(100vw,75vh);box-shadow:none}}
+@supports (height:100dvh){@media (pointer:coarse){#stage{width:min(100vw,75dvh)}}}
 canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
-.hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:max(14px,env(safe-area-inset-top)) 18px 0;pointer-events:none;font-weight:700;font-size:22px;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));pointer-events:none;font-weight:700;font-size:22px;text-shadow:0 1px 6px rgba(0,0,0,.35)}
 .hud .coins{display:flex;align-items:center;gap:8px}
 .coin{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b8,#f6c522 55%,#c8920a);box-shadow:inset 0 0 0 2px rgba(120,80,0,.35);display:inline-block}
 #score{position:absolute;left:0;right:0;bottom:max(36px,env(safe-area-inset-bottom));text-align:center;font-weight:700;font-size:64px;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.35);pointer-events:none;font-variant-numeric:tabular-nums}
@@ -65,7 +76,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ice);outline-offset
 .item .p .coin{width:16px;height:16px}
 .item.locked canvas{filter:grayscale(.85) brightness(.9);opacity:.75}
 .item.cant .p{opacity:.45}
-.scroller{max-height:min(54vh,430px);overflow-y:auto;overscroll-behavior:contain;padding:2px;touch-action:pan-y}
+.scroller{max-height:min(54vh,430px);max-height:min(54dvh,430px);overflow-y:auto;overscroll-behavior:contain;padding:2px;touch-action:pan-y}
 .big{font-size:84px;font-weight:700;line-height:1;text-shadow:0 3px 18px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .earn{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px}
 .hint{font-size:15px;opacity:.9;animation:pulse 1.6s ease-in-out infinite}
@@ -75,6 +86,20 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--ice);outline-offset
 #toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(255,255,255,.95);color:var(--ink);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:6;white-space:nowrap}
 #toast.on{opacity:1}
 @media (max-height:640px){h1{font-size:54px}.play{width:96px;height:96px}.big{font-size:64px}}
+/* Very short screens, such as a phone held sideways: compact menu, credit line hidden */
+@media (max-height:520px){
+  .panel{padding:52px 16px 14px;gap:8px}
+  h1{font-size:40px;margin:0}
+  .sub{font-size:13px}
+  .play{width:72px;height:72px}.play svg{width:30px;height:30px}
+  .round{width:44px;height:44px}
+  .best{font-size:15px}
+  .foot{display:none}
+  .big{font-size:56px}
+  .card{padding:14px 16px}
+  .card p{font-size:14px;margin:4px 0}
+  .scroller{max-height:46dvh}
+}
 </style>
 </head>
 <body>
@@ -386,9 +411,11 @@ function update(dt){
 /* ---------- drawing ---------- */
 let dpr=1,ppu=50,W=0,H=0;
 function resize(){
-  dpr=Math.min(2.5,window.devicePixelRatio||1);
+  dpr=Math.min(3,window.devicePixelRatio||1);
   W=stage.clientWidth;H=stage.clientHeight;
-  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const bw=Math.round(W*dpr),bh=Math.round(H*dpr);
+  if(cv.width!==bw)cv.width=bw;
+  if(cv.height!==bh)cv.height=bh;
   ppu=W/8.4;
 }
 const wx=x=>W/2+(x-G.camX)*ppu;
@@ -638,7 +665,11 @@ $('shopBack').onclick=()=>{
 };
 
 /* ---------- boot ---------- */
+/* Follow every change of the visible area: rotation, browser toolbars appearing, window resizing. */
 window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>setTimeout(resize,150));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',resize);
+if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);
 resize();resetGame();paintSound();refreshHud();view('home');
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{});
 requestAnimationFrame(frame);

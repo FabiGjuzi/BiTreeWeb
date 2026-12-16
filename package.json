@@ -5,9 +5,10 @@
   "private": true,
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tests/logic.test.js && node tests/e2e.mjs",
+    "test": "node tests/logic.test.js && node tests/layout.mjs && node tests/e2e.mjs",
     "test:logic": "node tests/logic.test.js",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:e2e": "node tests/e2e.mjs",
+    "test:layout": "node tests/layout.mjs"
   },
   "repository": {
     "type": "git",
