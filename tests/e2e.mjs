@@ -13,7 +13,11 @@ const STATE = `(()=>{const g=__bitree.G(),n=g.cur,tn=g.tubeNext,tg=g.tubeTarget;
     tn:tn?{rev:tn.revealed,lv:tn.lv,rv:tn.rv}:null,
     dist:(tg&&g.phase==='tube')?Math.hypot(g.b.x-tg.x,g.b.y-tg.y):null,
     away:(g.tubeNode&&g.phase==='tube')?Math.hypot(g.b.x-g.tubeNode.x,g.b.y-g.tubeNode.y):null,
-    nodes:g.nodes.map(x=>({rev:x.revealed,entered:x.entered}))}})()`;
+    nodes:g.nodes.map(x=>({rev:x.revealed,entered:x.entered})),
+    clip:(()=>{const v=__bitree.view(),r=0.6*v.ppu;let worst=0;
+      for(const x of [g.cur,g.phase==='tube'?g.tubeNext:null]){if(!x||!x.revealed||x.rt<1)continue;
+        for(const cx of [x.x-2.039,x.x+2.12]){const sx=v.W/2+(cx-g.camX)*v.ppu;worst=Math.max(worst,Math.abs(sx-v.W/2)+r-v.W/2);}}
+      return worst;})()}})()`;
 
 let failed = 0;
 const check = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) failed++; };
@@ -48,7 +52,7 @@ async function fresh() {
   const pg = await fresh();
   await pg.click('#playBtn');
   const wins = []; let levels = 0, hiddenOk = true, revealOk = true, revealedInTube = 0, pickedEarly = 0, earlyOk = true;
-  let expect = null, shownBeforeArrival = 0;
+  let expect = null, shownBeforeArrival = 0, worstClip = -1e9;
   for (let i = 0; i < 6000; i++) {
     const st = await pg.evaluate(STATE);
     if (st.mode !== 'playing') break;
@@ -57,6 +61,7 @@ async function fresh() {
       pickedEarly++; expect = null;
     }
     if (st.level > levels) { levels = st.level; wins.push(st.win); }
+    if (st.phase !== 'drop') worstClip = Math.max(worstClip, st.clip);
     if (levels >= 45) break;
     if (st.phase === 'at') {
       // no node that the ball has not entered may show its children
@@ -81,6 +86,7 @@ async function fresh() {
   check(revealedInTube > 0 && revealOk, 'the pair appears only after the ball has left the circle it came from');
   check(shownBeforeArrival > 20, `the pair is on screen while the ball is still heading for the chosen circle (${shownBeforeArrival} samples)`);
   check(pickedEarly > 5 && earlyOk, `a pick made as soon as the pair appears is used on arrival (${pickedEarly} times)`);
+  check(worstClip <= 1, `no shown circle is cut off by the screen edge (worst overflow ${worstClip.toFixed(1)} px)`);
   check(wins.every((w, i) => i === 0 || w <= wins[i - 1] + 1e-9), 'choice window never grows');
   check(wins[0] > wins.at(-1), `game speeds up: window ${wins[0].toFixed(2)}s to ${wins.at(-1).toFixed(2)}s`);
   check(Math.abs(wins.at(-1) - wins.at(-8)) < 1e-9, 'speed stops rising at the cap');

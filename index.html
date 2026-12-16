@@ -310,6 +310,22 @@ function die(kind){
   },750);
 }
 
+/* ---------- camera ---------- */
+/* The camera centers on every circle that is, or is about to be, on screen: the ball, the circle it is in with its pair,
+   and the circle it is heading for with its pair. The camera starts moving when the player chooses, not when the pair
+   appears, so a zigzag never pushes new circles against the edge of the screen. */
+function cameraTargetX(){
+  if(G.mode==='ready')return 0;
+  let lo=G.b.x,hi=G.b.x;
+  const span=n=>{lo=Math.min(lo,n.x+OFFSET.L.x,n.x);hi=Math.max(hi,n.x+OFFSET.R.x,n.x);};
+  if(G.phase==='drop')span(G.nodes[0]);
+  else{
+    if(G.cur)span(G.cur);
+    if(G.phase==='tube'&&G.tubeNext)span(G.tubeNext);
+  }
+  return (lo+hi)/2;
+}
+
 /* ---------- update ---------- */
 function update(dt){
   G.time+=dt;
@@ -343,8 +359,7 @@ function update(dt){
   const follow=G.mode==='ready'?focus:Math.min(focus,Math.max(G.b.y,focus-3.2));
   const target=follow-0.17*viewH;
   G.camY+=(target-G.camY)*Math.min(1,dt*6);
-  const tx=G.mode==='ready'?0:(G.cur?G.cur.x:0)*0.6+G.b.x*0.4;
-  G.camX+=(tx-G.camX)*Math.min(1,dt*5);
+  G.camX+=(cameraTargetX()-G.camX)*Math.min(1,dt*9);
   for(const n of G.nodes)if(n.revealed&&n.rt<1)n.rt=Math.min(1,n.rt+dt/0.12);
   for(const r of G.rings)r.t+=dt;
   G.rings=G.rings.filter(r=>r.t<0.7);
@@ -613,7 +628,7 @@ window.addEventListener('resize',resize);
 resize();resetGame();paintSound();refreshHud();view('home');
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{});
 requestAnimationFrame(frame);
-if(window.__BITREE_TEST)window.__bitree={G:()=>G,S:()=>S,update,choose,startRun};
+if(window.__BITREE_TEST)window.__bitree={G:()=>G,S:()=>S,update,choose,startRun,view:()=>({W,H,ppu})};
 })();
 </script>
 </body>

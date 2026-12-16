@@ -37,6 +37,7 @@ These come from the Unity scripts of the original game.
 
 - The speed rises by 2.5 % of the starting speed per circle and is capped at 1.7 times the starting speed, which it reaches after about 28 circles. The original increased gravity without a limit.
 - The two branches under a chosen circle are generated when the ball has left the previous circle and is heading for the chosen one, not at the instant of the swipe. The first pair is shown from the start, and the player can pick from any pair that is on screen without waiting for the ball.
+- The camera centers on the circles that are on screen, and starts moving when the player chooses, so new circles are never pushed against the screen edge.
 - The ball art is drawn in code, and the sounds are generated with the Web Audio API.
 - Ads, Google Play Games and Game Center are not included. The best score and the coins are stored in the browser (`localStorage`), with an in-memory fallback when storage is blocked.
 - Sharing copies the score to the clipboard.
@@ -60,7 +61,7 @@ The rules are tested without a browser:
 npm run test:logic
 ```
 
-An end-to-end test plays the game in headless Chrome. It checks that the first pair is visible from the start, that the next pair appears after the ball has left its previous circle and before it reaches the chosen one, that an early pick is applied on arrival, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
+An end-to-end test plays the game in headless Chrome. It checks that the first pair is visible from the start, that the next pair appears after the ball has left its previous circle and before it reaches the chosen one, that an early pick is applied on arrival, that no shown circle is cut off by the screen edge, and that the speed rises and stops at the cap. It needs `npm install` once and a Chrome or Chromium binary.
 
 ```sh
 npm install
